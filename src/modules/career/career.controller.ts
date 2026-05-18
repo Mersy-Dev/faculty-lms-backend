@@ -3,265 +3,142 @@ import { CareerService } from './career.service';
 import {
   CareerPathSchema,
   GetCareerPathsQuerySchema,
-  StartInterviewSchema,
-  SubmitAnswerSchema,
-  GetInterviewSessionsQuerySchema,
-  CreateJobSchema,
-  UpdateJobSchema,
-  GetJobsQuerySchema,
-  ApplyJobSchema,
-  UpdateApplicationStatusSchema,
-  GetApplicationsQuerySchema,
+  JobSearchSchema,
+  SaveJobSchema,
+  GetQuestionsSchema,
+  AddQuestionSchema,
+  UpsertProgressSchema,
 } from './career.schema';
 
-const careerService = new CareerService();
+const svc = new CareerService();
+
+const ok   = (res: Response, data: any, status = 200) => res.status(status).json({ success: true,  data });
+const fail = (res: Response, err: any) => {
+      console.error('[Career]', err.message); // ADD THIS
+
+  const status =
+    err.message?.includes('not found')     ? 404 :
+    err.message?.includes('Not authorised')? 403 : 400;
+  res.status(status).json({ success: false, message: err.message });
+};
 
 /* ══════════════════════════════════════════════════════════════
-   CAREER PATH
+   CAREER PATH  (AI)
+══════════════════════════════════════════════════════════════ */
+export const generateCareerPath = async (req: Request, res: Response) => {
+  try { ok(res, await svc.generateCareerPath(CareerPathSchema.parse(req.body), req.user!.userId), 201); }
+  catch (e) { fail(res, e); }
+};
+
+export const getCareerPaths = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getCareerPaths(req.user!.userId, GetCareerPathsQuerySchema.parse(req.query))); }
+  catch (e) { fail(res, e); }
+};
+
+export const getCareerPathById = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getCareerPathById(req.params.id as string, req.user!.userId)); }
+  catch (e) { fail(res, e); }
+};
+
+export const deleteCareerPath = async (req: Request, res: Response) => {
+  try { ok(res, await svc.deleteCareerPath(req.params.id as string, req.user!.userId)); }
+  catch (e) { fail(res, e); }
+};
+
+/* ══════════════════════════════════════════════════════════════
+   JOB BOARD
 ══════════════════════════════════════════════════════════════ */
 
-// POST /api/career/paths
-export const generateCareerPath = async (req: Request, res: Response) => {
-  try {
-    const dto    = CareerPathSchema.parse(req.body);
-    const result = await careerService.generateCareerPath(dto, req.user!.userId);
-    res.status(201).json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
+// GET /api/career/jobs?query=cybersecurity&page=1&type=FULLTIME&remote=true
+export const searchJobs = async (req: Request, res: Response) => {
+  try { ok(res, await svc.searchJobs(JobSearchSchema.parse(req.query))); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/paths
-export const getCareerPaths = async (req: Request, res: Response) => {
-  try {
-    const query  = GetCareerPathsQuerySchema.parse(req.query);
-    const result = await careerService.getCareerPaths(req.user!.userId, query);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
+// POST /api/career/jobs/save
+export const saveJob = async (req: Request, res: Response) => {
+  try { ok(res, await svc.saveJob(SaveJobSchema.parse(req.body), req.user!.userId), 201); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/paths/:id
-export const getCareerPathById = async (req: Request, res: Response) => {
-  try {
-    const result = await careerService.getCareerPathById(req.params.id as string, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+// GET /api/career/jobs/saved
+export const getSavedJobs = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getSavedJobs(req.user!.userId)); }
+  catch (e) { fail(res, e); }
 };
 
-// DELETE /api/career/paths/:id
-export const deleteCareerPath = async (req: Request, res: Response) => {
+// DELETE /api/career/jobs/saved/:externalId
+export const unsaveJob = async (req: Request, res: Response) => {
+  try { ok(res, await svc.unsaveJob(req.params.externalId as string, req.user!.userId)); }
+  catch (e) { fail(res, e); }
+};
+
+// POST /api/career/jobs/saved-status
+// Body: { ids: string[] } — returns { [id]: boolean }
+export const getSavedStatus = async (req: Request, res: Response) => {
   try {
-    const result = await careerService.deleteCareerPath(req.params.id as string, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+    const ids = req.body.ids;
+    if (!Array.isArray(ids)) return res.status(400).json({ success: false, message: 'ids must be an array' });
+    ok(res, await svc.getSavedStatus(ids, req.user!.userId));
+  } catch (e) { fail(res, e); }
 };
 
 /* ══════════════════════════════════════════════════════════════
    INTERVIEW PREP
 ══════════════════════════════════════════════════════════════ */
 
-// POST /api/career/interview/start
-export const startInterview = async (req: Request, res: Response) => {
-  try {
-    const dto    = StartInterviewSchema.parse(req.body);
-    const result = await careerService.startInterview(dto, req.user!.userId);
-    res.status(201).json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
+// GET /api/career/interview/roles
+export const getInterviewRoles = async (_req: Request, res: Response) => {
+  try { ok(res, await svc.getInterviewRoles()); }
+  catch (e) { fail(res, e); }
 };
 
-// POST /api/career/interview/:id/answer
-export const submitAnswer = async (req: Request, res: Response) => {
-  try {
-    const dto    = SubmitAnswerSchema.parse(req.body);
-    const result = await careerService.submitAnswer(req.params.id as string, dto, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+// GET /api/career/interview/questions
+export const getQuestions = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getQuestions(GetQuestionsSchema.parse(req.query), req.user!.userId)); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/interview/sessions
-export const getInterviewSessions = async (req: Request, res: Response) => {
-  try {
-    const query  = GetInterviewSessionsQuerySchema.parse(req.query);
-    const result = await careerService.getInterviewSessions(req.user!.userId, query);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
+// GET /api/career/interview/questions/:id
+export const getQuestionDetail = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getQuestionDetail(req.params.id as string, req.user!.userId)); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/interview/:id
-export const getInterviewSessionById = async (req: Request, res: Response) => {
-  try {
-    const result = await careerService.getInterviewSessionById(req.params.id as string, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
-};
-
-// DELETE /api/career/interview/:id
-export const deleteInterviewSession = async (req: Request, res: Response) => {
-  try {
-    const result = await careerService.deleteInterviewSession(req.params.id as string, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
-};
-
-/* ══════════════════════════════════════════════════════════════
-   JOB BOARD — LISTINGS
-══════════════════════════════════════════════════════════════ */
-
-// POST /api/career/jobs  (recruiter only)
-export const createJob = async (req: Request, res: Response) => {
-  try {
-    if (req.user!.role !== 'recruiter') {
-      return res.status(403).json({ success: false, message: 'Only recruiters can post jobs' });
-    }
-    const dto    = CreateJobSchema.parse(req.body);
-    const result = await careerService.createJob(dto, req.user!.userId);
-    res.status(201).json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-};
-
-// GET /api/career/jobs  (public — any authenticated user)
-export const getJobs = async (req: Request, res: Response) => {
-  try {
-    const query  = GetJobsQuerySchema.parse(req.query);
-    const result = await careerService.getJobs(query);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-};
-
-// GET /api/career/jobs/:id
-export const getJobById = async (req: Request, res: Response) => {
-  try {
-    const result = await careerService.getJobById(req.params.id as string);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
-};
-
-// PATCH /api/career/jobs/:id  (recruiter — own listings only)
-export const updateJob = async (req: Request, res: Response) => {
+// POST /api/career/interview/questions  (faculty/admin)
+export const addQuestion = async (req: Request, res: Response) => {
   try {
     if (!['FACULTY', 'ADMIN'].includes(req.user!.role)) {
-      return res.status(403).json({ success: false, message: 'Only recruiters can edit jobs' });
+      return res.status(403).json({ success: false, message: 'Only faculty can add questions' });
     }
-    const dto    = UpdateJobSchema.parse(req.body);
-    const result = await careerService.updateJob(req.params.id as string, dto, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+    ok(res, await svc.addQuestion(AddQuestionSchema.parse(req.body), req.user!.userId), 201);
+  } catch (e) { fail(res, e); }
 };
 
-// DELETE /api/career/jobs/:id  (recruiter — own listings only)
-export const deleteJob = async (req: Request, res: Response) => {
+// DELETE /api/career/interview/questions/:id  (faculty/admin)
+export const deleteQuestion = async (req: Request, res: Response) => {
   try {
-    if (req.user!.role !== 'recruiter') {
-      return res.status(403).json({ success: false, message: 'Only recruiters can delete jobs' });
+    if (!['FACULTY', 'ADMIN'].includes(req.user!.role)) {
+      return res.status(403).json({ success: false, message: 'Only faculty can delete questions' });
     }
-    const result = await careerService.deleteJob(req.params.id as string, req.user!.userId);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+    ok(res, await svc.deleteQuestion(req.params.id as string));
+  } catch (e) { fail(res, e); }
 };
 
-/* ══════════════════════════════════════════════════════════════
-   JOB BOARD — APPLICATIONS
-══════════════════════════════════════════════════════════════ */
-
-// POST /api/career/jobs/:id/apply  (student only)
-export const applyToJob = async (req: Request, res: Response) => {
-  try {
-    if (req.user!.role === 'recruiter') {
-      return res.status(403).json({ success: false, message: 'Recruiters cannot apply to jobs' });
-    }
-    const dto    = ApplyJobSchema.parse(req.body);
-    const result = await careerService.applyToJob(req.params.id as string, dto, req.user!.userId);
-    res.status(201).json({ success: true, data: result });
-  } catch (err: any) {
-    const status =
-      err.message.includes('not found')          ? 404 :
-      err.message.includes('already applied')    ? 409 :
-      err.message.includes('no longer accepting') ? 410 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+// GET /api/career/interview/progress?role=Frontend+Developer
+export const getProgressSummary = async (req: Request, res: Response) => {
+  try { ok(res, await svc.getProgressSummary(req.user!.userId, req.query.role as string | undefined)); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/jobs/:id/applications  (recruiter — own listing)
-export const getApplicationsForJob = async (req: Request, res: Response) => {
-  try {
-    if (req.user!.role !== 'recruiter') {
-      return res.status(403).json({ success: false, message: 'Access denied' });
-    }
-    const query  = GetApplicationsQuerySchema.parse(req.query);
-    const result = await careerService.getApplicationsForJob(
-      req.params.id as string,
-      req.user!.userId,
-      query,
-    );
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status = err.message.includes('not found') ? 404 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+// POST /api/career/interview/progress
+export const upsertProgress = async (req: Request, res: Response) => {
+  try { ok(res, await svc.upsertProgress(UpsertProgressSchema.parse(req.body), req.user!.userId)); }
+  catch (e) { fail(res, e); }
 };
 
-// GET /api/career/applications/mine  (student — their applications)
-export const getMyApplications = async (req: Request, res: Response) => {
-  try {
-    const query  = GetApplicationsQuerySchema.parse(req.query);
-    const result = await careerService.getMyApplications(req.user!.userId, query);
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-};
-
-// PATCH /api/career/applications/:id/status  (recruiter)
-export const updateApplicationStatus = async (req: Request, res: Response) => {
-  try {
-    if (req.user!.role !== 'recruiter') {
-      return res.status(403).json({ success: false, message: 'Only recruiters can update application status' });
-    }
-    const dto    = UpdateApplicationStatusSchema.parse(req.body);
-    const result = await careerService.updateApplicationStatus(
-      req.params.id as string,
-      dto,
-      req.user!.userId,
-    );
-    res.json({ success: true, data: result });
-  } catch (err: any) {
-    const status =
-      err.message.includes('not found')   ? 404 :
-      err.message.includes('Not authorised') ? 403 : 400;
-    res.status(status).json({ success: false, message: err.message });
-  }
+// DELETE /api/career/interview/progress/:questionId
+export const removeProgress = async (req: Request, res: Response) => {
+  try { ok(res, await svc.removeProgress(req.params.questionId as string, req.user!.userId)); }
+  catch (e) { fail(res, e); }
 };
