@@ -103,7 +103,7 @@ async function fetchJSearch(params: Record<string, string>): Promise<JSearchJob[
   });
 
   if (!res.ok) throw new Error(`JSearch API error: ${res.status}`);
-  const body: JSearchResponse = await res.json();
+  const body = await res.json() as JSearchResponse;
   return body.data ?? [];
 }
 

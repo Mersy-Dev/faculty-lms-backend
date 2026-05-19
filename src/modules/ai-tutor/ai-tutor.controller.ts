@@ -5,6 +5,7 @@ import {
   SendMessageSchema,
   GetConversationsQuerySchema,
   ResumeReviewSchema,
+  ResumeImproveSchema,
   ProjectGeneratorSchema,
   SkillGapSchema,
 } from './ai-tutor.schema';

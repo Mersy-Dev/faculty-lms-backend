@@ -7,7 +7,7 @@ export const RegisterSchema = z.object({
   lastName:  z.string().min(1, { message: 'Last name is required' }).trim(),
   // Admin cannot self-register — only FACULTY and STUDENT are allowed
   role: z.enum(['FACULTY', 'STUDENT'], {
-    errorMap: () => ({ message: 'Role must be FACULTY or STUDENT' }),
+    message: 'Role must be FACULTY or STUDENT',
   }),
 });
 

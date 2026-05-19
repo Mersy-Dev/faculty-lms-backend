@@ -8,6 +8,7 @@ import {
   ResumeReviewDto,
   ProjectGeneratorDto,
   SkillGapDto,
+  ResumeImproveDto,
 } from "./ai-tutor.schema";
 
 // ── Groq client ───────────────────────────────────────────────

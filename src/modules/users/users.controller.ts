@@ -119,11 +119,11 @@ export const revokeSession = async (req: Request, res: Response) => {
   try {
     const { sessionId } = req.params;
 
-    if (!Types.ObjectId.isValid(sessionId)) {
+    if (!Types.ObjectId.isValid(sessionId as string)) {
       return res.status(400).json({ success: false, message: 'Invalid session ID' });
     }
 
-    const result = await userService.revokeSession(req.user!.userId, sessionId);
+    const result = await userService.revokeSession(req.user!.userId, sessionId as string);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message });
@@ -144,8 +144,8 @@ export const deleteMyAccount = async (req: Request, res: Response) => {
     }
 
     const result = await userService.deleteOwnAccount(
-      req.user!.userId,
-      parsed.data.confirm,
+      req.user!.userId as string,
+      String(parsed.data.confirm ?? ''),
     );
     res.clearCookie('token');
     res.json({ success: true, data: result });

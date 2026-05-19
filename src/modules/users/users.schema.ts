@@ -74,7 +74,7 @@ export const UpdateNotificationsSchema = z.object({
 // ─────────────────────────────────────────────────────────────
 export const DeleteAccountSchema = z.object({
   confirm: z.literal('DELETE', {
-    errorMap: () => ({ message: 'Send "DELETE" as confirm value' }),
+    message: 'Send "DELETE" as confirm value',
   }),
 });
   

@@ -1,39 +1,59 @@
-import { Types } from 'mongoose';
-import { Course } from '../../models/Course.model';
-import { GetCoursesQueryDto } from './courses.schema';
+import { Types } from "mongoose";
+import { Course } from "../../models/Course.model";
+import { GetCoursesQueryDto } from "./courses.schema";
 
 export class CourseRepository {
-
   // ─────────────────────────────────────────────
   // READ
   // ─────────────────────────────────────────────
+
+  // In courses.repository.ts — add inside the READ section
+
+  async findEnrolledCourseIds(studentId: string): Promise<string[]> {
+    const courses = await Course.find(
+      { enrolledStudents: studentId, isArchived: false },
+      { _id: 1 }, // project only _id
+    ).lean();
+    return courses.map((c) => c._id.toString());
+  }
+
+  async findFacultyCourseIds(facultyId: string): Promise<string[]> {
+    const courses = await Course.find(
+      {
+        $or: [{ facultyId }, { coFacultyIds: facultyId }],
+        isArchived: false,
+      },
+      { _id: 1 },
+    ).lean();
+    return courses.map((c) => c._id.toString());
+  }
 
   async findMany(query: GetCoursesQueryDto & { facultyId?: string }) {
     const filter: Record<string, any> = {};
 
     if (query.programmeId) filter.programmeId = query.programmeId;
-    if (query.trackId)     filter.trackId     = query.trackId;
-    if (query.facultyId)   filter.facultyId   = query.facultyId;
-    if (query.semester)    filter.semester    = query.semester;
-    if (query.tag)         filter.tags        = query.tag;
+    if (query.trackId) filter.trackId = query.trackId;
+    if (query.facultyId) filter.facultyId = query.facultyId;
+    if (query.semester) filter.semester = query.semester;
+    if (query.tag) filter.tags = query.tag;
 
-    if (query.status === 'ARCHIVED') filter.isArchived = true;
-    else if (query.status === 'ACTIVE') filter.isArchived = false;
+    if (query.status === "ARCHIVED") filter.isArchived = true;
+    else if (query.status === "ACTIVE") filter.isArchived = false;
 
     if (query.search) {
       filter.$or = [
-        { title: { $regex: query.search, $options: 'i' } },
-        { code:  { $regex: query.search, $options: 'i' } },
+        { title: { $regex: query.search, $options: "i" } },
+        { code: { $regex: query.search, $options: "i" } },
       ];
     }
 
-    const skip  = (query.page - 1) * query.limit;
+    const skip = (query.page - 1) * query.limit;
     const total = await Course.countDocuments(filter);
     const courses = await Course.find(filter)
-      .populate('facultyId',    'firstName lastName email avatarUrl')
-      .populate('coFacultyIds', 'firstName lastName email avatarUrl')
-      .populate('trackId',      'name code')
-      .populate('programmeId',  'name code')
+      .populate("facultyId", "firstName lastName email avatarUrl")
+      .populate("coFacultyIds", "firstName lastName email avatarUrl")
+      .populate("trackId", "name code")
+      .populate("programmeId", "name code")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(query.limit)
@@ -42,19 +62,19 @@ export class CourseRepository {
     return {
       courses,
       total,
-      page:       query.page,
-      limit:      query.limit,
+      page: query.page,
+      limit: query.limit,
       totalPages: Math.ceil(total / query.limit),
     };
   }
 
   findById(id: string) {
     return Course.findById(id)
-      .populate('facultyId',        'firstName lastName email avatarUrl')
-      .populate('coFacultyIds',     'firstName lastName email avatarUrl')
-      .populate('enrolledStudents', 'firstName lastName email avatarUrl level')
-      .populate('trackId',          'name code')
-      .populate('programmeId',      'name code');
+      .populate("facultyId", "firstName lastName email avatarUrl")
+      .populate("coFacultyIds", "firstName lastName email avatarUrl")
+      .populate("enrolledStudents", "firstName lastName email avatarUrl level")
+      .populate("trackId", "name code")
+      .populate("programmeId", "name code");
   }
 
   findByIdLean(id: string) {
@@ -67,9 +87,9 @@ export class CourseRepository {
 
   findByStudentId(studentId: string) {
     return Course.find({ enrolledStudents: studentId, isArchived: false })
-      .populate('facultyId',   'firstName lastName email')
-      .populate('trackId',     'name code')
-      .populate('programmeId', 'name code')
+      .populate("facultyId", "firstName lastName email")
+      .populate("trackId", "name code")
+      .populate("programmeId", "name code")
       .lean();
   }
 
@@ -82,15 +102,27 @@ export class CourseRepository {
   }
 
   update(id: string, data: Record<string, any>) {
-    return Course.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true });
+    return Course.findByIdAndUpdate(
+      id,
+      { $set: data },
+      { new: true, runValidators: true },
+    );
   }
 
   archive(id: string) {
-    return Course.findByIdAndUpdate(id, { $set: { isArchived: true } }, { new: true });
+    return Course.findByIdAndUpdate(
+      id,
+      { $set: { isArchived: true } },
+      { new: true },
+    );
   }
 
   restore(id: string) {
-    return Course.findByIdAndUpdate(id, { $set: { isArchived: false } }, { new: true });
+    return Course.findByIdAndUpdate(
+      id,
+      { $set: { isArchived: false } },
+      { new: true },
+    );
   }
 
   delete(id: string) {
@@ -104,7 +136,13 @@ export class CourseRepository {
   enrollStudents(courseId: string, studentIds: string[]) {
     return Course.findByIdAndUpdate(
       courseId,
-      { $addToSet: { enrolledStudents: { $each: studentIds.map((id) => new Types.ObjectId(id)) } } },
+      {
+        $addToSet: {
+          enrolledStudents: {
+            $each: studentIds.map((id) => new Types.ObjectId(id)),
+          },
+        },
+      },
       { new: true },
     );
   }
@@ -135,7 +173,7 @@ export class CourseRepository {
       setFields[`modules.$.${k}`] = v;
     }
     return Course.findOneAndUpdate(
-      { _id: courseId, 'modules._id': new Types.ObjectId(moduleId) },
+      { _id: courseId, "modules._id": new Types.ObjectId(moduleId) },
       { $set: setFields },
       { new: true },
     );
@@ -165,13 +203,18 @@ export class CourseRepository {
 
   pushTopic(courseId: string, moduleId: string, topic: Record<string, any>) {
     return Course.findOneAndUpdate(
-      { _id: courseId, 'modules._id': new Types.ObjectId(moduleId) },
-      { $push: { 'modules.$.topics': topic } },
+      { _id: courseId, "modules._id": new Types.ObjectId(moduleId) },
+      { $push: { "modules.$.topics": topic } },
       { new: true, runValidators: true },
     );
   }
 
-  updateTopic(courseId: string, moduleId: string, topicId: string, data: Record<string, any>) {
+  updateTopic(
+    courseId: string,
+    moduleId: string,
+    topicId: string,
+    data: Record<string, any>,
+  ) {
     const setFields: Record<string, any> = {};
     for (const [k, v] of Object.entries(data)) {
       setFields[`modules.$[mod].topics.$[top].${k}`] = v;
@@ -182,8 +225,8 @@ export class CourseRepository {
       {
         new: true,
         arrayFilters: [
-          { 'mod._id': new Types.ObjectId(moduleId) },
-          { 'top._id': new Types.ObjectId(topicId) },
+          { "mod._id": new Types.ObjectId(moduleId) },
+          { "top._id": new Types.ObjectId(topicId) },
         ],
       },
     );
@@ -191,8 +234,8 @@ export class CourseRepository {
 
   pullTopic(courseId: string, moduleId: string, topicId: string) {
     return Course.findOneAndUpdate(
-      { _id: courseId, 'modules._id': new Types.ObjectId(moduleId) },
-      { $pull: { 'modules.$.topics': { _id: new Types.ObjectId(topicId) } } },
+      { _id: courseId, "modules._id": new Types.ObjectId(moduleId) },
+      { $pull: { "modules.$.topics": { _id: new Types.ObjectId(topicId) } } },
       { new: true },
     );
   }
@@ -209,13 +252,17 @@ export class CourseRepository {
     );
   }
 
-  updateSession(courseId: string, sessionId: string, data: Record<string, any>) {
+  updateSession(
+    courseId: string,
+    sessionId: string,
+    data: Record<string, any>,
+  ) {
     const setFields: Record<string, any> = {};
     for (const [k, v] of Object.entries(data)) {
       setFields[`sessions.$.${k}`] = v;
     }
     return Course.findOneAndUpdate(
-      { _id: courseId, 'sessions._id': new Types.ObjectId(sessionId) },
+      { _id: courseId, "sessions._id": new Types.ObjectId(sessionId) },
       { $set: setFields },
       { new: true },
     );
@@ -241,13 +288,17 @@ export class CourseRepository {
     );
   }
 
-  updateAssessment(courseId: string, assessmentId: string, data: Record<string, any>) {
+  updateAssessment(
+    courseId: string,
+    assessmentId: string,
+    data: Record<string, any>,
+  ) {
     const setFields: Record<string, any> = {};
     for (const [k, v] of Object.entries(data)) {
       setFields[`assessments.$.${k}`] = v;
     }
     return Course.findOneAndUpdate(
-      { _id: courseId, 'assessments._id': new Types.ObjectId(assessmentId) },
+      { _id: courseId, "assessments._id": new Types.ObjectId(assessmentId) },
       { $set: setFields },
       { new: true },
     );

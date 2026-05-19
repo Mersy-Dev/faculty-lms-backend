@@ -22,7 +22,7 @@ export const getSubmissions = async (req: Request, res: Response) => {
 
 export const getSubmissionById = async (req: Request, res: Response) => {
   try {
-    const result = await submissionService.getSubmissionById(req.params.id);
+    const result = await submissionService.getSubmissionById(req.params.id as string);
     res.json({ success: true, data: result });
   } catch (err: any) {
     const status = err.message.includes("not found") ? 404 : 400;
